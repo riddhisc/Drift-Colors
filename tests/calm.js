@@ -63,7 +63,7 @@ let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++};
  const last=await pg.evaluate(()=>{open(1);const sh=shapes(1);let lastN=null;sh.forEach((s,n)=>{if(s[1]===0)lastN=n});sh.forEach((s,n)=>{if(s[1]===0&&n!==lastN)S.data[1].f[n]="#c4973f"});persist();open(1);
   const e=document.querySelector(`#art [data-i="${lastN}"]`),bb=e.getBBox(),r=e.getBoundingClientRect();return{n:lastN,small:Math.max(bb.width,bb.height)<110,x:r.left+r.width/2,y:r.top+r.height/2}});
  await pg.evaluate(()=>{S.color="#8d4f4a";ui()});
- await pg.evaluate(n=>colourAt(document.querySelector(`#art [data-i="${n}"]`),0,0),last.n);await pg.waitForTimeout(1500);
+ await pg.evaluate(n=>colourAt(document.querySelector(`#art [data-i="${n}"]`),0,0),last.n);await pg.waitForTimeout(2800);
  const msg=await pg.evaluate(()=>document.getElementById('dB').textContent);
  ok(/Gilded/.test(msg)&&/now open/.test(msg),'finishing the second page announces the Gilded palette');
  await pg.evaluate(()=>document.getElementById('dlg').close());

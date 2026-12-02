@@ -17,7 +17,7 @@ button{font:inherit;color:var(--ink);background:transparent;border:1px solid var
 button:hover:not(:disabled){border-color:var(--acc)}
 button:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 button:disabled{opacity:.45;cursor:default}
-#bAuto{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
+#bAuto,#bGo{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
 button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 [hidden]{display:none!important}
 #land{flex:1;overflow:auto;min-height:0}
@@ -106,6 +106,10 @@ header{gap:10px;padding:8px 12px}.head h2{font-size:21px}header .extra{display:n
 .musicrow{display:flex;align-items:center;gap:12px;margin-top:16px}
 .pre{margin:14px 0 0;font-size:13px;color:var(--mute);font-style:italic}
 @media (max-width:700px){header .vol{display:none}.musicrow{justify-content:center}}
+.cele{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}
+.cele i{position:absolute;top:-24px;border-radius:50% 50% 50% 0;opacity:0;animation:fall linear forwards}
+@keyframes fall{0%{opacity:0;transform:translate(0,0) rotate(0)}10%{opacity:.95}100%{opacity:0;transform:translate(var(--dx),105vh) rotate(var(--r))}}
+@media (prefers-reduced-motion:reduce){.cele{display:none}}
 </style>
 </head>
 <body>
@@ -122,7 +126,7 @@ header{gap:10px;padding:8px 12px}.head h2{font-size:21px}header .extra{display:n
   <button id="bBrush" class="on" aria-pressed="true">Paint</button><button id="bMove" aria-pressed="false">Move</button><span class="sep"></span>
   <button id="bStory">Read story</button><span class="sep"></span>
   <button id="bLeft" aria-pressed="false">Show what's left</button><button id="bNext">Next spot</button><button id="bSug" aria-pressed="false">Suggest colours</button><span class="sep"></span>
-  <button id="bUndo">Undo</button><button id="bRedo">Redo</button><button id="bDel">Delete</button><button id="bAuto" hidden>Auto-finish</button><span class="sep"></span>
+  <button id="bUndo">Undo</button><button id="bRedo">Redo</button><button id="bDel">Delete</button><button id="bAuto" hidden>Auto-finish</button><button id="bGo" hidden>Next page</button><span class="sep"></span>
   <button id="bZi">Zoom in</button><button id="bZo">Zoom out</button><button id="bZr">Reset zoom</button><span class="sep"></span>
   <button id="bSave">Save</button><button id="bDl">Download</button><button id="hColl">Collection</button><button id="hHelp">Help</button>
 </div>
@@ -140,7 +144,7 @@ header{gap:10px;padding:8px 12px}.head h2{font-size:21px}header .extra{display:n
 </footer>
 </div>
 <div id="toast" role="status"></div>
-<dialog id="dlg" aria-labelledby="dT"><p class="kick" id="dK"></p><h2 id="dT"></h2><p id="dB"></p><div class="row"><button id="dOk" class="on" hidden></button><button id="dX">Close</button></div></dialog>
+<dialog id="dlg" aria-labelledby="dT"><p class="kick" id="dK"></p><h2 id="dT"></h2><p id="dB"></p><div class="row"><button id="dOk" class="on" hidden></button><button id="dAlt" hidden></button><button id="dX">Close</button></div></dialog>
 <script>
 const PI=Math.PI,n=v=>+v.toFixed(1);
 let F=[],R0=1;
@@ -741,7 +745,7 @@ const unlocked=i=>i===0||pct(i-1)>=.5||Object.keys(S.data[i].f).length>0;
 const shown=i=>{const p=pct(i);return p>=1?100:Math.floor(p*100)};
 function svg(i,f,interactive){return shapes(i).map(([d,t,w],n)=>t==0?`<path d="${d}" fill="${f[n]||BLANK}" stroke="${INK}" stroke-width="1.15" stroke-linejoin="round"${interactive?` data-i="${n}"`:""}/>`:t==3?`<path d="${d}" fill="${BLANK}" stroke="${INK}" stroke-width="1.15" stroke-linejoin="round" pointer-events="none"/>`:t==1?`<path d="${d}" fill="none" stroke="${INK}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`:`<path d="${d}" fill="${INK}" pointer-events="none"/>`).join("")}
 function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("show"),2800)}
-function dlg(kicker,title,body,ok,action){$("dK").textContent=kicker;$("dT").textContent=title;$("dB").textContent=body;$("dX").textContent=ok?"Keep it":"Close";$("dOk").hidden=!ok;$("dOk").textContent=ok||"";$("dOk").onclick=()=>{$("dlg").close();action()};$("dlg").showModal();$("dlg").scrollTop=0}
+function dlg(kicker,title,body,ok,action,alt,altAction){$("dK").textContent=kicker;$("dT").textContent=title;$("dB").textContent=body;$("dX").textContent=ok?"Keep it":"Close";$("dOk").hidden=!ok;$("dOk").textContent=ok||"";$("dOk").onclick=()=>{$("dlg").close();action()};$("dAlt").hidden=!alt;$("dAlt").textContent=alt||"";$("dAlt").onclick=()=>{$("dlg").close();altAction()};$("dlg").showModal();$("dlg").scrollTop=0}
 $("dX").onclick=()=>$("dlg").close();
 
 // ---------- colour ideas: what goes well with the colour in your hand ----------
@@ -782,6 +786,10 @@ function ui(){
   document.querySelectorAll(".mark").forEach((m,q)=>m.classList.toggle("hit",p>=[.25,.5,.8][q]));
   if(ui.last&&ui.last[0]===i&&sp>ui.last[1]){$("pct").classList.remove("pop");void $("pct").offsetWidth;$("pct").classList.add("pop")}ui.last=[i,sp];
   $("bUndo").disabled=!d.h.length;$("bRedo").disabled=!d.r.length;$("bDel").disabled=!Object.keys(d.f).length;$("bAuto").hidden=!(p>=AUTO&&p<1);
+  const none=p>=1||!!(S.boxes&&!L);
+  $("bNext").disabled=none;$("bLeft").disabled=none;$("bNext").title=none?"Nothing left to colour":"Next spot (N)";$("bLeft").title=none?"Nothing left to colour":"Show what's left (L)";
+  if(none&&S.hl){S.hl=false;$("art").classList.remove("hl");$("bLeft").classList.remove("on");$("bLeft").setAttribute("aria-pressed","false")}
+  $("bGo").hidden=p<1;$("bGo").textContent=i>=ART.length-1?"Back to contents":"Next page";
   $("bZo").disabled=S.zoom<=1;$("bZi").disabled=S.zoom>=MAXZ;$("bZr").disabled=S.zoom===1;
 }
 function size(){const st=$("stage"),w=st.clientWidth-32,h=st.clientHeight-32,fit=Math.max(260,Math.min(w,h*4/3));$("frame").style.width=fit*S.zoom+"px"}
@@ -893,7 +901,7 @@ function colourAt(el,x,y){
   for(const e of todo)col?d.f[e.dataset.i]=col:delete d.f[e.dataset.i];persist();ui();
   const after=pct(i),[sx,sy]=toSvg(x,y);S.last=[sx,sy];
   let done;
-  if(after>=1&&before<1)done=()=>dlg("Page complete","A further note",ART[i].more+"\n\nSaved to your collection."+unlockNote(nb));
+  if(after>=1&&before<1)done=()=>celebrate(i,nb);
   else if(after>=.5&&before<.5)done=()=>dlg("Halfway","Something opens",i<ART.length-1?`The Evening palette is yours, and so is the next page: ${ART[i+1].name}.`:"The Evening palette is yours.");
   if(!done&&after>=.25&&before<.25)done=()=>toast("A quarter done: the Studio palette is open, ten brighter colours.");
   if(!done&&after>=AUTO&&before<AUTO)done=()=>toast("Almost there. You can now tap Auto-finish to colour the rest.");
@@ -901,6 +909,21 @@ function colourAt(el,x,y){
   for(const e of todo){if(e===lead)continue;fillShape(e,col,0,0,null)}
   fillShape(lead,col,sx,sy,done);
 }
+// ---------- finishing a page: petals fall over the finished picture, then the way forward ----------
+const goNext=i=>{if(i>=ART.length-1){home();$("land").scrollLeft=S.ls||0}else open(i+1)};
+function confetti(i){
+  if(calm.matches)return;
+  const cols=pal(ART[i].a).map(x=>x[0]).concat(pal(STUDIO).map(x=>x[0])),box=document.createElement("div");box.className="cele";box.setAttribute("aria-hidden","true");
+  for(let n=0;n<56;n++){const s=document.createElement("i"),z=7+Math.random()*8;s.style.cssText=`left:${Math.random()*100}%;width:${z}px;height:${z*1.4}px;background:${cols[n%cols.length]};--dx:${((Math.random()*2-1)*160)|0}px;--r:${((Math.random()*2-1)*600)|0}deg;animation-delay:${(Math.random()*.9).toFixed(2)}s;animation-duration:${(3+Math.random()*2).toFixed(2)}s`;box.appendChild(s)}
+  document.body.appendChild(box);setTimeout(()=>box.remove(),6200)}
+function celebrate(i,nb){
+  confetti(i);
+  if(Calm.playing){const c=Calm.ctx,t=c.currentTime+.05;[72,76,79,84].forEach((m,k)=>calmBell(c,Calm.rig,t+k*.2,mf(m)))}
+  const last=i>=ART.length-1,next=last?"Back to contents":"Next page";
+  const show=()=>{if(S.cur!==i||pct(i)<1||!document.body.classList.contains("in")||$("dlg").open)return; // you undid it, or moved away: no dialog
+    dlg(`Page ${i+1} complete`,"You finished it",ART[i].more+"\n\nSaved to your collection."+unlockNote(nb),next,()=>goNext(i),"Read the story",()=>dlg(ART[i].place,ART[i].name,ART[i].story,next,()=>goNext(i)))};
+  calm.matches?show():setTimeout(show,1700)}
+$("bGo").onclick=()=>goNext(S.cur);
 // Auto-finish: once most of a page is coloured, the remaining pieces can be filled for you
 function autoFinish(){
   const i=S.cur,d=S.data[i],nb=donePages(),cols=ART[i].a.split(" ").map(k=>C[k]);
@@ -910,8 +933,7 @@ function autoFinish(){
   d.h.push(left.map(n=>({n:String(n),old:""})));d.r=[];
   left.forEach(n=>{const c=cols[(n*7+3)%cols.length];d.f[n]=c;const e=$("art").querySelector(`[data-i="${n}"]`);if(e)e.setAttribute("fill",c)});
   persist();ui();
-  const last=i>=ART.length-1;
-  dlg("Page complete","A further note",ART[i].more+"\n\nSaved to your collection."+unlockNote(nb),last?"Back to contents":"Next page",()=>{if(last){home();$("land").scrollLeft=S.ls||0}else open(i+1)});
+  celebrate(i,nb);
 }
 $("bSug").onclick=()=>{const cs=combos(swatches());if(!cs.length){toast("This palette has too few colours to suggest from.");return}S.sug=S.sug+1>=cs.length?-1:S.sug+1;ui();if(S.sug>=0)toast(cs[S.sug].name+": the ringed colours sit well together.")};
 $("bAuto").onclick=()=>dlg("Nearly there","Finish this page?","The remaining pieces will be coloured for you, the page will be marked complete, and you can move on to the next chapter. You can still undo it afterwards.","Auto-finish",autoFinish);
